@@ -1,0 +1,104 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id           String      @id @default(uuid())
+  name         String?
+  email        String      @unique
+  passwordHash String
+  role         String      @default("VIEWER") // ADMIN, ANALYST, VIEWER
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  queries      Query[]
+  datasources  DataSource[]
+  dashboards   Dashboard[]
+  queryLogs    QueryLog[]
+}
+
+model DataSource {
+  id               String   @id @default(uuid())
+  name             String
+  type             String   // POSTGRESQL, MYSQL, SQLITE
+  connectionConfig String   // Encrypted connection credentials string
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+model Query {
+  id          String            @id @default(uuid())
+  title       String
+  description String?
+  sql         String
+  userId      String
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  folder      String?
+  isFavorite  Boolean           @default(false)
+  tags        String?           // JSON string of tags: e.g. '["sales", "2026"]'
+  charts      Chart[]
+  widgets     DashboardWidget[]
+  queryLogs   QueryLog[]
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+}
+
+model Chart {
+  id        String            @id @default(uuid())
+  type      String            // BAR, LINE, PIE, AREA, SCATTER
+  config    String            // JSON string containing axis fields, group, colors, aggregation settings
+  queryId   String
+  query     Query             @relation(fields: [queryId], references: [id], onDelete: Cascade)
+  widgets   DashboardWidget[]
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+}
+
+model Dashboard {
+  id          String            @id @default(uuid())
+  title       String
+  description String?
+  isPublic    Boolean           @default(false)
+  shareToken  String?           @unique
+  userId      String
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  widgets     DashboardWidget[]
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+}
+
+model DashboardWidget {
+  id           String     @id @default(uuid())
+  dashboardId  String
+  dashboard    Dashboard  @relation(fields: [dashboardId], references: [id], onDelete: Cascade)
+  chartId      String?
+  chart        Chart?     @relation(fields: [chartId], references: [id], onDelete: SetNull)
+  queryId      String?
+  query        Query?     @relation(fields: [queryId], references: [id], onDelete: SetNull)
+  type         String     // KPI, CHART, TABLE
+  layoutConfig String     // JSON string representing {x, y, w, h} grid dimensions
+  title        String
+  config       String?    // JSON string for widget settings (e.g. key columns, custom limits)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+}
+
+model QueryLog {
+  id           String   @id @default(uuid())
+  userId       String?
+  user         User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  queryId      String?
+  query        Query?   @relation(fields: [queryId], references: [id], onDelete: SetNull)
+  sql          String
+  runtimeMs    Int
+  rowCount     Int?
+  status       String   // SUCCESS, ERROR
+  errorMessage String?
+  createdAt    DateTime @default(now())
+}
